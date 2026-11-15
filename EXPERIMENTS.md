@@ -17,8 +17,8 @@ table, marked "no", and the next step builds on the last one that did.
 
 | # | change | why I expected it to help | config | fold 0 | fold 1 | fold 2 | fold 3 | out-of-fold | kept? |
 |---|---|---|---|---|---|---|---|---|---|
-| 0 | the reference, your own run (about 0.194) | | `configs/reference.yaml` | | | | | | yes |
-| 1 | | | | | | | | | |
+| 0 | The reference, your own run (about 0.194) | This is the baseline evaluation. | `configs/reference.yaml` |0.1732 | 0.1858 | 0.2262 | 0.1820 | 0.1949 | yes |
+| 1 | Changed learning rate to `1e-3` from `2e-3`. | Expected higher RMSE, due to decreased learning rate. | `configs/lr1e-3.yaml` | 0.1772 | 0.1872 | 0.2309 | 0.1778 | 0.1963 | no |
 | 2 | | | | | | | | | |
 | 3 | | | | | | | | | |
 | 4 | | | | | | | | | |
