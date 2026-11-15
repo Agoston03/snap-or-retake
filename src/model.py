@@ -10,6 +10,7 @@ from pathlib import Path
 
 import torch
 import torch.nn as nn
+import torchvision
 
 
 def conv_block(c_in: int, c_out: int, stride: int = 1, kernel: int = 3) -> nn.Sequential:
@@ -64,14 +65,45 @@ class SmallCNN(nn.Module):
         return self.head(self.drop(f)).squeeze(1)
 
 
-def build_model(cfg: dict, prior: float = 0.5) -> SmallCNN:
+class PretrainedNet(nn.Module):
+    """An ImageNet-pretrained torchvision ResNet with SmallCNN's grey input, pooling and head."""
+
+    def __init__(self, arch: str = "resnet18", dropout: float = 0.0, prior: float = 0.5,
+                 pretrained: bool = True):
+        super().__init__()
+        net = getattr(torchvision.models, arch)(weights="DEFAULT" if pretrained else None)
+        # Grey input: one channel, its filters the sum of the three colour filters.
+        rgb = net.conv1.weight.detach()
+        net.conv1 = nn.Conv2d(1, rgb.shape[0], 7, stride=2, padding=3, bias=False)
+        net.conv1.weight.data.copy_(rgb.sum(1, keepdim=True))
+        width = net.fc.in_features
+        self.features = nn.Sequential(*list(net.children())[:-2])   # all but avgpool and fc
+        self.drop = nn.Dropout(dropout)
+        self.head = nn.Linear(2 * width, 1)
+        self.register_buffer("in_mean", torch.tensor(0.5))
+        self.register_buffer("in_std", torch.tensor(0.25))
+        p = min(max(float(prior), 1e-3), 1 - 1e-3)
+        nn.init.normal_(self.head.weight, std=1e-3)
+        nn.init.constant_(self.head.bias, math.log(p / (1 - p)))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        f = self.features((x - self.in_mean) / self.in_std)
+        f = torch.cat([f.mean((2, 3)), f.amax((2, 3))], dim=1)
+        return self.head(self.drop(f)).squeeze(1)
+
+
+def build_model(cfg: dict, prior: float = 0.5, pretrained: bool = True) -> nn.Module:
     m = cfg["model"]
-    return SmallCNN(m["widths"], m["stem_stride"], m["stem_kernel"], m["dropout"], prior)
+    if m.get("arch", "smallcnn") == "smallcnn":
+        return SmallCNN(m["widths"], m["stem_stride"], m["stem_kernel"], m["dropout"], prior)
+    return PretrainedNet(m["arch"], m["dropout"], prior, pretrained)
 
 
 def load_checkpoint(path: str | Path) -> tuple[nn.Module, dict]:
     ck = torch.load(path, map_location="cpu", weights_only=False)
     cfg = ck["config"]
-    model = build_model(cfg)
+    model = build_model(cfg, pretrained=False)     # the checkpoint brings the weights
     model.load_state_dict(ck["state_dict"])
     return model, cfg
+
+
