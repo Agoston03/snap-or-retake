@@ -71,11 +71,15 @@ class SmallCNN(nn.Module):
 
 def split_backbone(arch: str, pretrained: bool) -> tuple[nn.Module, nn.Module, int]:
     """A torchvision ImageNet network cut in two: the trunk, the last stage, and that stage's width."""
-    net = getattr(models, arch)(weights="DEFAULT" if pretrained else None)   # None: random weights
+    if arch.startswith("vit_small"):                      # timm, if you added it
+        ...
+    net = getattr(models, arch)(weights="DEFAULT" if pretrained else None)
     if arch.startswith("resnet"):
         trunk = nn.Sequential(net.conv1, net.bn1, net.relu, net.maxpool,
                               net.layer1, net.layer2, net.layer3)
         return trunk, net.layer4, net.fc.in_features
+    if arch.startswith(("efficientnet", "convnext")):     # ★ E3
+        return net.features[:6], net.features[6:], net.classifier[-1].in_features
     raise ValueError(f"unknown backbone {arch!r}")
 
 
