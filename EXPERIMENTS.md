@@ -16,9 +16,9 @@ reference to your selected submission. Steps that did not help stay in the
 table, marked "no", and the next step builds on the last one that did.
 
 **Unfortunately, between the following steps I updated more than one parameter of the configuration files:**
-- `reference.yaml` -> `resnet18.yaml`
-- `resnet18` -> `efficientnet_v2_s`
-- `efficientnet_v2_s` -> `convnext_tiny`
+- step 0 → step 2: `configs/reference.yaml` → `configs/resnet18.yaml` (model, image size, batch size, learning rate, backbone learning rate, weight decay)
+- step 2 → step 3: `configs/resnet18.yaml` → `configs/efficientnet_v2_s.yaml` (model, learning rate)
+- step 3 → step 4: `configs/efficientnet_v2_s.yaml` → `configs/convnext_tiny.yaml` (model, learning rate)
 
 | # | change | why I expected it to help | config | fold 0 | fold 1 | fold 2 | fold 3 | out-of-fold | kept? |
 |---|---|---|---|---|---|---|---|---|---|
